@@ -1,6 +1,19 @@
 # 🎙 Fofoqueiro Profissional
 
-Sistema de processamento automático de áudio com **transcrição offline** e **análise por LLM local**.
+Sistema de processamento automático de áudio com **transcrição offline** (Whisper) e **análise por LLM local** — disponível como **interface gráfica desktop** e como **ferramenta de linha de comando**.
+
+---
+
+## ✨ Funcionalidades
+
+- 🎙 **Gravação via microfone** com encerramento automático por silêncio
+- 📂 **Processamento de arquivos de áudio** existentes (`.mp3`, `.wav`, `.m4a`, `.ogg`, `.opus`, `.flac`, `.aac`, `.webm`, `.mp4` e mais)
+- 📝 **Transcrição 100% offline** via [OpenAI Whisper](https://github.com/openai/whisper)
+- 🤖 **Resumo e pontos-chave** gerados por LLM local (LM Studio, Ollama, etc.)
+- 🌐 **Tradução automática** para português quando o áudio não estiver em PT
+- 💾 **Salvamento automático** em Markdown com nome gerado pelo tema do conteúdo
+- 🖥️ **Interface gráfica** moderna (CustomTkinter) com log em tempo real
+- ⚙️ **Configurações editáveis** pela própria interface (sem editar `.env` manualmente)
 
 ---
 
@@ -8,32 +21,48 @@ Sistema de processamento automático de áudio com **transcrição offline** e *
 
 ```
 fofoqueiro_profissional/
-├── main.py            # Script principal com toda a lógica
-├── microfone.py       # Módulo de captura de áudio em tempo real
-├── requirements.txt   # Dependências do projeto
-├── .env.example       # Modelo de configuração de ambiente
-└── README.md          # Esta documentação
+│
+├── gui_main.py              # Entrypoint da interface gráfica
+├── main.py                  # Entrypoint da linha de comando (CLI)
+├── microfone.py             # Captura de áudio em tempo real
+│
+├── ui/
+│   └── main_window.py       # Janela CustomTkinter (apresentação pura)
+│
+├── controllers/
+│   └── app_controller.py    # Máquina de estados + orquestração de serviços
+│
+├── services/
+│   ├── recorder.py          # Wrapper do CapturadorMicrofone com timer
+│   ├── transcription.py     # Cache + wrapper do Whisper
+│   └── summarizer.py        # Resumo, pontos-chave, salvamento e renomeação
+│
+├── config/
+│   └── env_manager.py       # Leitura/escrita do .env preservando comentários
+│
+├── prompts/
+│   ├── resumo.md            # Prompt de geração de resumo
+│   ├── pontos_chave.md      # Prompt de extração de pontos-chave
+│   ├── nome_arquivo.md      # Prompt de geração de nome snake_case
+│   └── traducao.md          # Prompt de tradução para português
+│
+├── requirements.txt
+├── .env.example             # Modelo de configuração
+└── README.md
 ```
 
-### Responsabilidades por Função
+### Estados da aplicação (GUI)
 
-| Função / Classe | Responsabilidade |
-|---|---|
-| `carregar_modelo_whisper()` | Carrega o modelo Whisper na memória |
-| `transcrever_audio()` | Converte áudio em texto via Whisper (offline) |
-| `criar_cliente_llm()` | Cria e valida a conexão com o servidor LLM local |
-| `gerar_resumo()` | Solicita ao LLM um resumo em prosa do conteúdo |
-| `extrair_pontos_chave()` | Solicita ao LLM os pontos mais importantes em tópicos |
-| `salvar_resultados()` | Persiste todos os resultados em arquivo `.md` |
-| `processar_audio()` | **Orquestrador** — executa o fluxo completo na ordem certa |
-| `transcrever_microfone()` | **Orquestrador** — modo microfone em tempo real |
-| `CapturadorMicrofone` *(microfone.py)* | Captura áudio do mic e detecta silêncio por RMS |
+```
+IDLE → RECORDING → STOPPING → TRANSCRIBING → GENERATING_SUMMARY → FINISHED
+                                                                 ↘ ERROR
+```
 
 ---
 
 ## ⚙️ Pré-requisitos
 
-### 1. Python 3.9+
+### 1. Python 3.11+
 
 ```powershell
 python --version
@@ -57,30 +86,29 @@ Após instalar, verifique:
 ffmpeg -version
 ```
 
-### 3. PortAudio (obrigatório para o modo microfone)
+### 3. PortAudio (modo microfone)
 
-A biblioteca `sounddevice` depende do PortAudio. No **Windows**, ele é instalado automaticamente junto com o `sounddevice` via pip, sem ação adicional.
+No **Windows**, é instalado automaticamente com o `sounddevice` via pip — nenhuma ação adicional é necessária.
 
 ### 4. LM Studio (servidor LLM local)
 
-1. Baixe em: **https://lmstudio.ai/**
+1. Baixe em **https://lmstudio.ai/**
 2. Instale e abra o LM Studio
-3. Vá em **"Search"** e baixe um modelo (ex: `Mistral 7B Instruct`, `Llama 3 8B Instruct`)
-4. Vá em **"Local Server"** (ícone `<->` na barra lateral)
-5. Selecione o modelo baixado e clique em **"Start Server"**
-6. O servidor estará disponível em `http://localhost:1234/v1`
+3. Em **"Search"**, baixe um modelo (ex: `Qwen3 14B`, `Mistral 7B Instruct`, `Llama 3 8B Instruct`)
+4. Em **"Local Server"** (ícone `<->` na barra lateral), selecione o modelo e clique em **"Start Server"**
+5. O servidor estará disponível em `http://localhost:1234/v1`
 
-> ⚠️ **Atenção**: O LM Studio **deve estar rodando** antes de executar o script.
+> ⚠️ **Atenção**: O LM Studio **deve estar rodando** antes de usar a função de resumo.
 
 ---
 
-## 📦 Instalação das Dependências
+## 📦 Instalação
 
 ```powershell
-# 1. Clone ou navegue até o diretório do projeto
+# 1. Clone ou acesse o diretório do projeto
 cd fofoqueiro_profissional
 
-# 2. (Recomendado) Crie um ambiente virtual
+# 2. Crie um ambiente virtual (recomendado)
 python -m venv .venv
 .venv\Scripts\Activate.ps1   # PowerShell
 # ou
@@ -90,7 +118,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-> 💡 **Dica**: O Whisper baixará automaticamente o modelo escolhido na primeira execução (ex: ~1.5 GB para `medium`).
+> 💡 O Whisper baixa o modelo automaticamente na primeira execução (ex: ~1.5 GB para `medium`, ~3 GB para `large-v3`).
 
 ---
 
@@ -102,100 +130,91 @@ Copie o arquivo de exemplo e ajuste conforme necessário:
 copy .env.example .env
 ```
 
-Edite o `.env`:
+Edite o `.env` — ou use a seção **⚙ Configurações** na interface gráfica:
 
 ```env
 LLM_BASE_URL=http://localhost:1234/v1
 LLM_API_KEY=local-model
-LLM_MODEL_NAME=local-model      # Coloque o nome exato do modelo carregado no LM Studio
-WHISPER_MODEL_SIZE=medium       # tiny | base | small | medium | large | large-v3
-WHISPER_LANGUAGE=pt             # pt | en | es | ... | deixe vazio para auto-detecção
+LLM_MODEL_NAME=qwen/qwen3-14b     # Nome exato do modelo carregado no LM Studio
+WHISPER_MODEL_SIZE=large-v3       # tiny | base | small | medium | large | large-v3
+WHISPER_LANGUAGE=pt               # pt | en | es | ... | vazio = detecção automática
+
+# Modo microfone
+MIC_SAMPLE_RATE=16000
+MIC_CHANNELS=1
+MIC_SILENCE_SEC=5
+MIC_SILENCE_THRESHOLD=0.01
 ```
 
-#### Guia de tamanhos do Whisper
+### Guia de tamanhos do Whisper
 
 | Tamanho | RAM aprox. | Velocidade | Quando usar |
 |---|---|---|---|
 | `tiny` | ~400 MB | Muito rápido | Testes rápidos, áudio curto e simples |
 | `base` | ~500 MB | Rápido | Áudios simples, máquinas com pouca memória |
 | `small` | ~1 GB | Moderado | Uso geral, bom equilíbrio custo/qualidade |
-| `medium` | ~3 GB | Moderado | **Recomendado** — alta qualidade para a maioria dos casos |
+| `medium` | ~3 GB | Moderado | **Recomendado** para a maioria dos casos |
 | `large` | ~6 GB | Lento | Áudios longos, técnicos ou com sotaque forte |
-| `large-v3` | ~6 GB | Lento | Melhor precisão disponível, ideal para transcrições críticas |
+| `large-v3` | ~6 GB | Lento | Melhor precisão disponível |
 
 ---
 
 ## 🚀 Execução
 
-### Uso Básico
+### Interface Gráfica (recomendado)
 
 ```powershell
-python main.py meu_audio.mp3
+python gui_main.py
 ```
 
-### Com Opções Avançadas
+A interface possui três modos de uso em uma única janela:
+
+| Modo | Como usar |
+|---|---|
+| **Gravar pelo microfone** | Clique em **▶ Iniciar Gravação**, fale, clique em **⏹ Parar** ou aguarde o silêncio automático. Depois clique em **🤖 Gerar Resumo**. |
+| **Processar arquivo de áudio** | Clique em **📂 Selecionar** (ou cole o caminho), depois em **⚙ Transcrever e Resumir Arquivo**. |
+| **Abrir resultados** | Clique em **📁 Abrir Pasta de Resumos** para abrir o Explorer na pasta de saída. |
+
+### Linha de Comando (CLI)
 
 ```powershell
-# Usar modelo Whisper maior para melhor precisão
+# Processar um arquivo de áudio
+python main.py meu_audio.mp3
+
+# Com opções avançadas
 python main.py reuniao.wav --whisper-model large-v3
-
-# Forçar idioma inglês
 python main.py podcast.mp3 --idioma en
-
-# Usar servidor LLM em porta diferente
 python main.py entrevista.m4a --llm-url http://localhost:11434/v1
 
-# Ver todos os parâmetros disponíveis
+# Modo microfone interativo no terminal
+python main.py --mic
+python main.py --mic --whisper-model small
+
+# Ver todos os parâmetros
 python main.py --help
 ```
 
-### 🎙 Modo Microfone — Transcrição em Tempo Real
+### Formatos de áudio suportados
 
-```powershell
-# Gravar pelo microfone com configurações padrão
-python main.py --mic
-
-# Gravar com modelo Whisper mais leve (mais rápido)
-python main.py --mic --whisper-model small
-
-# Forçar idioma
-python main.py --mic --idioma pt
-```
-
-**Fluxo do modo microfone:**
-1. O script detecta o microfone padrão e inicia a gravação
-2. Um indicador animado mostra o status em tempo real
-3. **5 segundos de silêncio** encerram automaticamente a gravação
-4. O áudio é transcrito com Whisper (offline)
-5. O script pergunta se deseja gerar **Resumo e Pontos-chave** com o LLM
-6. O resultado é salvo em `transcricao/microfone/<timestamp>_microfone.md`
-7. O script pergunta se deseja **transcrever um novo áudio**
-
-### Formatos de Áudio Suportados
-
-`mp3`, `wav`, `m4a`, `ogg`, `flac`, `webm`, `mkv`, `mp4` (extrai o áudio)
+`mp3` · `wav` · `m4a` · `ogg` · `oga` · `opus` · `flac` · `aac` · `wma` · `aiff` · `webm` · `mp4` · `mkv` · `mov` · `avi`
 
 ---
 
 ## 📄 Saída
 
-O script exibe os resultados no terminal e salva automaticamente um arquivo Markdown
-dentro de `transcricao/<nome_do_audio>/` na raiz do projeto:
+Os resultados são salvos automaticamente em Markdown dentro de `transcricao/`:
 
 ```
-fofoqueiro_profissional/
-├── main.py
-├── meu_audio.ogg            ← entrada (pode estar em qualquer lugar)
-└── transcricao/
-    ├── meu_audio/
-    │   └── meu_audio_analise.md      ← modo arquivo
-    └── microfone/
-        ├── 20260701_175900.wav       ← áudio gravado pelo microfone
-        └── 20260701_175900_microfone.md  ← resultado do modo microfone
+transcricao/
+├── microfone/
+│   ├── reuniao_equipe.md          ← gravação via mic (nome gerado pelo tema)
+│   └── apresentacao_produto.md
+└── meu_audio/
+    └── meu_audio_analise.md       ← arquivo processado via CLI
 ```
 
-O arquivo Markdown contém:
-1. **Metadados** (nome do arquivo, data/hora de geração)
+Cada arquivo Markdown contém:
+1. **Metadados** — arquivo original, data/hora, ferramenta
 2. **Transcrição completa**
 3. **Resumo** em texto corrido
 4. **Pontos-chave** numerados e estruturados
@@ -208,10 +227,12 @@ O arquivo Markdown contém:
 |---|---|---|
 | `Não foi possível conectar ao servidor LLM` | LM Studio não está rodando | Inicie o servidor no LM Studio |
 | `FileNotFoundError` para o áudio | Caminho incorreto | Verifique o caminho do arquivo |
+| `Formato não suportado` | Extensão inválida | Use um dos formatos listados acima |
 | `ffmpeg not found` | ffmpeg não instalado | Instale o ffmpeg (ver pré-requisitos) |
-| `CUDA out of memory` | GPU sem memória suficiente | Use um modelo Whisper menor (ex: `small`) |
-| `Transcrição vazia` | Áudio sem fala | Verifique se o arquivo contém voz |
-| `sounddevice não instalado` | Dep. do modo mic ausente | Execute `pip install sounddevice scipy` |
-| `Não foi possível iniciar o microfone` | Microfone sem permissão ou desconectado | Verifique permissões de microfone e conexão |
-| Transcrição captura ruído de fundo | Limiar muito baixo | Aumente `MIC_SILENCE_THRESHOLD` no `.env` (ex: `0.03`) |
+| `CUDA out of memory` | GPU sem memória suficiente | Use um modelo Whisper menor (`small` ou `medium`) |
+| `Transcrição vazia` | Áudio sem fala inteligível | Verifique se o arquivo contém voz |
+| `sounddevice não instalado` | Dependência do modo microfone ausente | Execute `pip install sounddevice scipy` |
+| `Não foi possível iniciar o microfone` | Microfone sem permissão ou desconectado | Verifique permissões e conexão do microfone |
+| Transcrição captura ruído de fundo | Limiar de silêncio muito baixo | Aumente `MIC_SILENCE_THRESHOLD` no `.env` (ex: `0.03`) |
 | 5s de silêncio encerra rápido demais | Limiar muito alto | Diminua `MIC_SILENCE_THRESHOLD` no `.env` (ex: `0.005`) |
+| Interface congela | Operação pesada bloqueando a UI | Não deve ocorrer — relate como bug |

@@ -1,0 +1,30 @@
+# =============================================================================
+# Fofoqueiro Profissional - Dependências
+# =============================================================================
+
+# Transcrição de áudio local (Whisper da OpenAI - roda 100% offline)
+# NOTA: instalada via GitHub para evitar incompatibilidade com setuptools >= 82
+# A versão PyPI (20231117) usa pkg_resources que foi removido do setuptools moderno.
+# Execute: pip install "openai-whisper @ git+https://github.com/openai/whisper.git"
+openai-whisper @ git+https://github.com/openai/whisper.git
+
+# Cliente oficial da OpenAI (configurado para apontar ao servidor local)
+openai>=1.30.0
+
+# Utilitários
+python-dotenv>=1.0.0       # Carregamento de variáveis de ambiente (.env)
+tqdm>=4.66.0               # Barra de progresso (usada pelo whisper)
+rich>=13.7.0               # Output colorido e formatado no terminal
+
+# Dependências de suporte do Whisper
+torch>=2.0.0               # PyTorch (backend do Whisper)
+torchaudio>=2.0.0          # Processamento de áudio para PyTorch
+ffmpeg-python>=0.2.0       # Bindings Python para o ffmpeg (decodificação de áudio)
+numpy>=1.24.0              # Operações numéricas
+
+# Captura de áudio em tempo real (modo microfone)
+sounddevice>=0.4.6         # Captura de áudio via PortAudio (cross-platform)
+scipy>=1.11.0              # Usado para salvar áudio gravado como .wav
+
+# Interface gráfica desktop
+customtkinter>=5.2.0       # UI moderna baseada em Tkinter
